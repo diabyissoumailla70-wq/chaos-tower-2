@@ -52,7 +52,15 @@
       100% { opacity: 0; transform: translate(-50%, -10px); }
     }
     .toast-pop { animation: popToast 2.4s ease-out forwards; }
+    #ad-menu, #ad-stage-clear {
+      min-height: 50px;
+      max-height: 120px;
+      overflow: hidden;
+    }
+    #ad-menu:empty, #ad-stage-clear:empty { display: none; }
   </style>
+  <script src="./ads-config.js"></script>
+  <script src="./ads.js" defer></script>
 </head>
 <body>
   <div id="canvas-wrap" class="fixed inset-0 z-0"></div>
@@ -157,6 +165,7 @@
         <div class="flex justify-between font-extrabold"><span class="text-fuchsia-300">✦ Expérience</span><span id="clear-xp" class="text-white">+0</span></div>
         <div class="flex justify-between font-extrabold"><span class="text-rose-300">🧪 Potions</span><span id="clear-potions" class="text-white">+0</span></div>
       </div>
+      <div id="ad-stage-clear" class="mb-4 rounded-xl bg-black/20 text-center" aria-label="Publicité"></div>
       <button id="btn-stage-continue" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-fuchsia-600 to-purple-700 text-black font-black text-base cursor-pointer">Continuer</button>
     </div>
   </div>
@@ -166,6 +175,7 @@
       <div class="inline-block px-3 py-1 rounded-full bg-purple-600/25 border border-purple-400/40 text-purple-200 text-[11px] font-extrabold uppercase tracking-widest mb-2">100 Étages • 10 Zones • Boss Multi-Phases</div>
       <h1 class="title-glow text-3xl sm:text-5xl font-black mb-1">CHAOS TOWER 2.0</h1>
       <p class="text-purple-200/80 text-xs sm:text-sm mb-5 leading-relaxed">Traverse les 10 zones de la tour maudite, affronte les seigneurs à plusieurs phases, ouvre les coffres et renforce ton armure noire.</p>
+      <div id="ad-menu" class="mb-4 rounded-xl bg-black/20 text-center" aria-label="Publicité"></div>
       <div class="mb-5 text-left">
         <label for="select-start-floor" class="block text-[11px] font-bold uppercase tracking-wider text-purple-300 mb-1.5">Étage de départ (Max débloqué : <span id="menu-max-floor" class="text-amber-300">1</span>)</label>
         <select id="select-start-floor" class="w-full rounded-xl bg-black/70 border border-purple-500/40 px-3 py-2 text-sm text-purple-100 font-semibold focus:outline-none focus:border-fuchsia-400"></select>
