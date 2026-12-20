@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHAOS TOWER 2.0 — RPG 3D Dark Fantasy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #07030e;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc; touch-action: none;
+    }
+    .panel-dark {
+      background: linear-gradient(155deg, rgba(22, 9, 41, 0.9), rgba(8, 4, 15, 0.94));
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(168, 85, 247, 0.38);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), inset 0 0 20px rgba(225, 29, 72, 0.08);
+    }
+    .title-glow {
+      background: linear-gradient(180deg, #f5e8ff 0%, #c084fc 48%, #e11d48 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(225, 29, 72, 0.45));
+    }
+    #joy-base {
+      position: fixed; bottom: 24px; left: 24px;
+      width: 118px; height: 118px; border-radius: 9999px;
+      background: rgba(18, 8, 34, 0.62); border: 2px solid rgba(192, 132, 252, 0.45);
+      z-index: 25; touch-action: none;
+    }
+    #joy-thumb {
+      position: absolute; top: 50%; left: 50%;
+      width: 46px; height: 46px; border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 30% 30%, #f43f5e, #7e22ce);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.7); pointer-events: none;
+    }
+    .action-btn {
+      pointer-events: auto;
+      background: linear-gradient(160deg, rgba(35, 13, 62, 0.88), rgba(11, 5, 20, 0.94));
+      border: 2px solid rgba(192, 132, 252, 0.5);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65); transition: transform 0.08s ease;
+    }
+    .action-btn:active { transform: scale(0.91); }
+    @keyframes popToast {
+      0% { opacity: 0; transform: translate(-50%, 10px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      82% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -10px); }
+    }
+    .toast-pop { animation: popToast 2.4s ease-out forwards; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap" class="fixed inset-0 z-0"></div>
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full panel-dark font-bold text-sm hidden pointer-events-none"></div>
+
+  <div id="hud" class="fixed top-3 left-3 right-3 z-20 flex justify-between items-start gap-2 pointer-events-none hidden">
+    <div class="panel-dark rounded-2xl p-3 min-w-[196px] sm:min-w-[240px]">
+      <div class="flex items-center justify-between text-xs font-extrabold text-purple-200 mb-0.5">
+        <span>ÉTAGE <span id="hud-floor" class="text-rose-400 text-sm">1</span>/100</span>
+        <span>NIV. <span id="hud-lvl" class="text-amber-300 text-sm">1</span></span>
+        <span>🪙 <span id="hud-coins" class="text-amber-300">0</span></span>
+      </div>
+      <div id="hud-zone" class="text-[11px] font-bold uppercase tracking-wider text-purple-300 mb-2 truncate">1. Ruines maudites</div>
+
+      <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+        <span class="text-rose-300">VIE</span>
+        <span id="hud-hp-txt">120 / 120</span>
+      </div>
+      <div class="w-full h-2.5 bg-black/75 rounded-full overflow-hidden border border-rose-500/25">
+        <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-700 via-rose-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+      </div>
+
+      <div class="flex justify-between text-[10px] font-semibold mt-1.5 mb-0.5">
+        <span class="text-purple-300">ÉNERGIE</span>
+        <span id="hud-en-txt">100 / 100</span>
+      </div>
+      <div class="w-full h-1.5 bg-black/75 rounded-full overflow-hidden border border-purple-500/25">
+        <div id="hud-en-bar" class="h-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-all duration-75" style="width: 100%;"></div>
+      </div>
+
+      <div class="flex justify-between text-[10px] text-amber-200/80 mt-1.5 mb-0.5">
+        <span>XP</span>
+        <span id="hud-xp-txt">0 / 70</span>
+      </div>
+      <div class="w-full h-1.5 bg-black/75 rounded-full overflow-hidden">
+        <div id="hud-xp-bar" class="h-full bg-amber-400 transition-all duration-150" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center gap-1.5 max-w-[280px] sm:max-w-[360px] w-full">
+      <div class="panel-dark rounded-full px-4 py-1 text-xs sm:text-sm font-black tracking-wide text-purple-100">
+        Étage : <span id="hud-floor-top" class="text-amber-300">1</span>/100
+      </div>
+      <div id="boss-hud-wrap" class="w-full panel-dark rounded-2xl px-3 py-2 border border-rose-500/50 hidden">
+        <div class="flex justify-between items-center text-[11px] font-black text-rose-300 mb-1">
+          <span id="boss-name-txt">👑 Seigneur du Chaos</span>
+          <span id="boss-hp-txt">0 / 0</span>
+        </div>
+        <div class="w-full h-2.5 bg-black/80 rounded-full overflow-hidden border border-rose-500/40">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-700 via-rose-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="panel-dark rounded-2xl px-3.5 py-2 text-right max-w-[215px]">
+        <div class="text-[10px] uppercase tracking-wider text-purple-300/80 font-bold">Objectif</div>
+        <div id="hud-obj" class="text-xs sm:text-sm font-black text-rose-300 mt-0.5">Vaincre les ennemis</div>
+        <div id="hud-mult" class="text-[11px] text-amber-300/90 font-semibold mt-0.5">Puissance Zone x1.0</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-potion" class="panel-dark hover:border-rose-400 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">🧪 <span id="hud-potions">2</span></button>
+        <button id="btn-shop" class="panel-dark hover:border-amber-400 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">🛒 Boutique</button>
+        <button id="btn-inv" class="panel-dark hover:border-purple-400 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">🎒 Sac</button>
+        <button id="btn-pause" class="panel-dark hover:border-rose-400 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">⏸</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktop-help" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-10 hidden lg:flex items-center gap-3 px-4 py-1.5 rounded-full panel-dark text-[11px] text-purple-100/90 pointer-events-none">
+    <span><strong class="text-rose-300">ZQSD / Flèches</strong> : Déplacer</span>
+    <span><strong class="text-rose-300">Espace</strong> : Sauter</span>
+    <span><strong class="text-rose-300">F / Clic G</strong> : Attaque</span>
+    <span><strong class="text-purple-300">E</strong> : Spécial</span>
+    <span><strong class="text-amber-300">Shift</strong> : Esquive</span>
+    <span><strong class="text-fuchsia-300">C / Clic D</strong> : Bouclier</span>
+    <span><strong class="text-emerald-300">H</strong> : Potion</span>
+  </div>
+
+  <div id="touch-ui" class="hidden">
+    <div id="joy-base"><div id="joy-thumb"></div></div>
+    <div class="fixed bottom-6 right-5 z-25 flex flex-col items-end gap-2 pointer-events-none">
+      <div class="flex items-center gap-2 pr-8">
+        <button id="t-shield" class="action-btn w-12 h-12 rounded-full flex flex-col items-center justify-center text-violet-200 text-[10px] font-bold"><span>🛡️</span><span>Garde</span></button>
+        <button id="t-dash" class="action-btn w-12 h-12 rounded-full flex flex-col items-center justify-center text-amber-200 text-[10px] font-bold"><span>⚡</span><span>Esquive</span></button>
+      </div>
+      <div class="flex items-center gap-2 pr-2">
+        <button id="t-spec" class="action-btn w-14 h-14 rounded-full flex flex-col items-center justify-center text-fuchsia-200 border-fuchsia-400/70 text-[10px] font-bold"><span class="text-sm">🔮</span><span>Spécial</span></button>
+        <button id="t-atk" class="action-btn w-18 h-18 p-3 rounded-full flex flex-col items-center justify-center text-rose-200 border-rose-400/80 text-xs font-bold"><span class="text-lg">⚔️</span><span>Frappe</span></button>
+      </div>
+      <button id="t-jump" class="action-btn w-12 h-12 rounded-full flex flex-col items-center justify-center text-purple-100 text-[10px] font-bold"><span>▲</span><span>Saut</span></button>
+    </div>
+  </div>
+
+  <div id="screen-stage-clear" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-7 max-w-sm w-full text-center border border-amber-400/50">
+      <div class="text-xs font-black uppercase tracking-widest text-amber-300 mb-1">Palier Terrassé</div>
+      <h2 class="title-glow text-3xl sm:text-4xl font-black mb-3">VICTOIRE !</h2>
+      <div class="bg-black/50 border border-purple-500/30 rounded-2xl p-3.5 mb-5 text-sm space-y-1.5">
+        <div class="text-purple-200 font-bold text-xs uppercase tracking-wider mb-1">Récompenses</div>
+        <div class="flex justify-between font-extrabold"><span class="text-amber-300">🪙 Pièces</span><span id="clear-coins" class="text-white">+0</span></div>
+        <div class="flex justify-between font-extrabold"><span class="text-fuchsia-300">✦ Expérience</span><span id="clear-xp" class="text-white">+0</span></div>
+        <div class="flex justify-between font-extrabold"><span class="text-rose-300">🧪 Potions</span><span id="clear-potions" class="text-white">+0</span></div>
+      </div>
+      <button id="btn-stage-continue" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-fuchsia-600 to-purple-700 text-black font-black text-base cursor-pointer">Continuer</button>
+    </div>
+  </div>
+
+  <div id="screen-menu" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="panel-dark rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center border border-purple-400/40">
+      <div class="inline-block px-3 py-1 rounded-full bg-purple-600/25 border border-purple-400/40 text-purple-200 text-[11px] font-extrabold uppercase tracking-widest mb-2">100 Étages • 10 Zones • Boss Multi-Phases</div>
+      <h1 class="title-glow text-3xl sm:text-5xl font-black mb-1">CHAOS TOWER 2.0</h1>
+      <p class="text-purple-200/80 text-xs sm:text-sm mb-5 leading-relaxed">Traverse les 10 zones de la tour maudite, affronte les seigneurs à plusieurs phases, ouvre les coffres et renforce ton armure noire.</p>
+      <div class="mb-5 text-left">
+        <label for="select-start-floor" class="block text-[11px] font-bold uppercase tracking-wider text-purple-300 mb-1.5">Étage de départ (Max débloqué : <span id="menu-max-floor" class="text-amber-300">1</span>)</label>
+        <select id="select-start-floor" class="w-full rounded-xl bg-black/70 border border-purple-500/40 px-3 py-2 text-sm text-purple-100 font-semibold focus:outline-none focus:border-fuchsia-400"></select>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <button id="btn-new-game" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-700 via-purple-700 to-rose-700 hover:from-fuchsia-600 hover:to-rose-600 text-white font-black tracking-wider shadow-lg cursor-pointer">⚔️ JOUER (NOUVEAU)</button>
+        <button id="btn-continue" class="py-3.5 px-4 rounded-2xl bg-purple-950/90 hover:bg-purple-900 border border-purple-400/50 text-purple-100 font-black tracking-wider cursor-pointer">▶ CONTINUER (ÉT. <span id="menu-save-floor">1</span>)</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-menu-shop" class="py-2.5 px-3 rounded-xl panel-dark hover:border-amber-400 text-xs font-bold text-amber-300 cursor-pointer">🛒 Boutique</button>
+        <button id="btn-menu-inv" class="py-2.5 px-3 rounded-xl panel-dark hover:border-purple-400 text-xs font-bold text-purple-200 cursor-pointer">🎒 Inventaire</button>
+        <button id="btn-menu-settings" class="py-2.5 px-3 rounded-xl panel-dark hover:border-fuchsia-400 text-xs font-bold text-fuchsia-200 cursor-pointer">⚙️ Paramètres</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-shop" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-6 max-w-xl w-full max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="title-glow text-2xl font-black">BOUTIQUE & FORGE</h2>
+          <p class="text-xs text-purple-200/80">Pièces disponibles : <strong id="shop-coins" class="text-amber-300 text-sm">0</strong> 🪙</p>
+        </div>
+        <button data-close="shop" class="px-3 py-1.5 rounded-xl bg-purple-950 border border-purple-500/40 text-xs font-bold cursor-pointer">Fermer</button>
+      </div>
+      <div class="space-y-2.5 text-sm">
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div><div class="font-bold text-fuchsia-300">⚔️ Améliorer Épée Violette (Niv. <span id="shop-wpn-lvl">1</span>)</div><div class="text-xs text-purple-200/75">+12 dégâts de base par niveau</div></div>
+          <button id="buy-wpn" class="px-3.5 py-2 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-600 font-bold text-xs cursor-pointer"><span id="cost-wpn">60</span> 🪙</button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div><div class="font-bold text-purple-200">🛡️ Améliorer Armure & Bouclier (Niv. <span id="shop-arm-lvl">1</span>)</div><div class="text-xs text-purple-200/75">+25 PV max & résistance au bouclier</div></div>
+          <button id="buy-arm" class="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 font-bold text-xs cursor-pointer"><span id="cost-arm">60</span> 🪙</button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div><div class="font-bold text-amber-300">⚡ Compétence : Vague d'Éclipse (Niv. <span id="shop-skl-lvl">1</span>)</div><div class="text-xs text-purple-200/75">Augmente les dégâts de l'attaque spéciale</div></div>
+          <button id="buy-skl" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-black font-extrabold text-xs cursor-pointer"><span id="cost-skl">80</span> 🪙</button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div><div class="font-bold text-rose-300">🧪 Potion de Sang (+60 PV)</div><div class="text-xs text-purple-200/75">En stock : <span id="shop-pot-count">0</span></div></div>
+          <button id="buy-pot" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 font-bold text-xs cursor-pointer">35 🪙</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-inv" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-6 max-w-lg w-full max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="title-glow text-2xl font-black">INVENTAIRE & POUVOIRS</h2>
+        <button data-close="inv" class="px-3 py-1.5 rounded-xl bg-purple-950 border border-purple-500/40 text-xs font-bold cursor-pointer">Fermer</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs mb-4">
+        <div class="p-3 rounded-2xl bg-black/45 border border-purple-500/25"><div class="text-purple-300 font-bold">Attaque Totale</div><div id="inv-atk" class="text-lg font-black text-rose-300 mt-0.5">0</div></div>
+        <div class="p-3 rounded-2xl bg-black/45 border border-purple-500/25"><div class="text-purple-300 font-bold">Vitalité Max</div><div id="inv-hp" class="text-lg font-black text-amber-300 mt-0.5">0</div></div>
+        <div class="p-3 rounded-2xl bg-black/45 border border-purple-500/25"><div class="text-purple-300 font-bold">Épée Magique</div><div id="inv-wpn" class="text-sm font-extrabold text-fuchsia-300 mt-1">Lame Violette Niv. 1</div></div>
+        <div class="p-3 rounded-2xl bg-black/45 border border-purple-500/25"><div class="text-purple-300 font-bold">Armure & Bouclier</div><div id="inv-arm" class="text-sm font-extrabold text-purple-200 mt-1">Cuirasse Noire Niv. 1</div></div>
+      </div>
+      <div class="text-xs font-bold uppercase tracking-wider text-purple-300 mb-2">Reliques & Objets</div>
+      <div id="inv-relics" class="space-y-1.5 text-xs text-purple-100/90 bg-black/40 p-3 rounded-2xl border border-purple-500/20">Aucune relique ramassée pour l'instant. Ouvre les coffres dans la tour !</div>
+    </div>
+  </div>
+
+  <div id="screen-settings" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-6 max-w-md w-full">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="title-glow text-2xl font-black">PARAMÈTRES</h2>
+        <button data-close="settings" class="px-3 py-1.5 rounded-xl bg-purple-950 border border-purple-500/40 text-xs font-bold cursor-pointer">Fermer</button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div><div class="font-bold text-purple-100">Musique & Effets Sonores</div><div class="text-xs text-purple-300/75">Ambiance sombre & impacts d'épée</div></div>
+          <button id="toggle-audio" class="px-3.5 py-1.5 rounded-xl bg-fuchsia-700 font-bold text-xs cursor-pointer">Activé</button>
+        </div>
+        <div class="p-3 rounded-2xl bg-black/45 border border-purple-500/25">
+          <div class="flex justify-between text-xs font-bold text-purple-200 mb-1.5"><span>Volume Général</span><span id="vol-label">50%</span></div>
+          <input id="vol-slider" type="range" min="0" max="100" value="50" class="w-full accent-fuchsia-500 cursor-pointer" />
+        </div>
+        <button id="btn-reset-save" class="w-full py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold text-xs cursor-pointer">🗑️ Effacer la sauvegarde automatique</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-pause" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-7 max-w-sm w-full text-center">
+      <h2 class="title-glow text-3xl font-black mb-2">PAUSE</h2>
+      <p class="text-xs text-purple-200/80 mb-5">Progression sauvegardée automatiquement.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-resume" class="py-3 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-600 font-bold cursor-pointer">Reprendre</button>
+        <button id="btn-pause-menu" class="py-3 rounded-xl bg-purple-950 hover:bg-purple-900 border border-purple-500/35 font-bold cursor-pointer">Menu Principal</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-victory" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-8 max-w-md w-full text-center border border-amber-400/50">
+      <div class="text-4xl mb-2">👑</div>
+      <h2 class="title-glow text-3xl font-black mb-2">SECRET DU TRÔNE RÉVÉLÉ</h2>
+      <p class="text-sm text-purple-100/85 mb-5 leading-relaxed">Tu as triomphé des 100 étages et brisé la malédiction de Chaos Tower 2.0 ! Le secret de la tour est tien.</p>
+      <button id="btn-victory-continue" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-fuchsia-600 text-black font-black cursor-pointer">Continuer l'exploration</button>
+    </div>
+  </div>
+
+  <div id="screen-gameover" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm hidden">
+    <div class="panel-dark rounded-3xl p-8 max-w-sm w-full text-center border border-rose-600/50">
+      <div class="text-4xl mb-2">💀</div>
+      <h2 class="text-3xl font-black text-rose-500 mb-2">VAINCU DANS LA TOUR</h2>
+      <p class="text-sm text-purple-200/85 mb-5">Tu es tombé à l'étage <strong id="go-floor" class="text-rose-400">1</strong>. Tes pièces et améliorations sont conservées.</p>
+      <button id="btn-retry" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-700 to-purple-800 hover:from-rose-600 hover:to-purple-700 text-white font-black cursor-pointer">Réessayer l'étage</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+    const SAVE_KEY = 'chaos_tower_2_save_v1';
+    const ARENA_RADIUS = 18.5;
+
+    const ZONES = [
+      { id: 1, name: '1. Ruines maudites', bg: 0x0c0518, fog: 0x16092c, sky: 0xa855f7, ground: 0x1b0724, accent: 0x9333ea },
+      { id: 2, name: '2. Forêt des ombres', bg: 0x080414, fog: 0x120726, sky: 0x7e22ce, ground: 0x12061c, accent: 0xa855f7 },
+      { id: 3, name: '3. Catacombes', bg: 0x0d0414, fog: 0x1b0826, sky: 0xc026d3, ground: 0x1f071a, accent: 0xe11d48 },
+      { id: 4, name: '4. Forteresse rouge', bg: 0x170309, fog: 0x290610, sky: 0xf43f5e, ground: 0x24050b, accent: 0xe11d48 },
+      { id: 5, name: '5. Temple des dragons', bg: 0x140414, fog: 0x240724, sky: 0xec4899, ground: 0x1f0618, accent: 0xf43f5e },
+      { id: 6, name: '6. Royaume de glace', bg: 0x090721, fog: 0x120e38, sky: 0x818cf8, ground: 0x130c2e, accent: 0xa855f7 },
+      { id: 7, name: '7. Laboratoire magique', bg: 0x0e0421, fog: 0x1b0838, sky: 0xc084fc, ground: 0x150629, accent: 0x9333ea },
+      { id: 8, name: '8. Abysses', bg: 0x06020f, fog: 0x0e051f, sky: 0x9333ea, ground: 0x0d0317, accent: 0xe11d48 },
+      { id: 9, name: '9. Château démoniaque', bg: 0x190207, fog: 0x2d050d, sky: 0xe11d48, ground: 0x24040a, accent: 0xf43f5e },
+      { id: 10, name: '10. Trône du Chaos', bg: 0x110219, fog: 0x21052e, sky: 0xf43f5e, ground: 0x1c0324, accent: 0xc084fc }
+    ];
+
+    function getZoneForFloor(floor) {
+      const idx = Math.min(ZONES.length - 1, Math.max(0, Math.floor((floor - 1) / 10)));
+      return ZONES[idx];
+    }
+
+    function getZoneMultiplier(floor) {
+      const zoneIdx = Math.min(ZONES.length - 1, Math.max(0, Math.floor((floor - 1) / 10)));
+      return Math.pow(2, zoneIdx);
+    }
+
+    const defaultSave = () => ({
+      floor: 1, maxFloor: 1, level: 1, xp: 0, coins: 50, potions: 2,
+      weaponLvl: 1, armorLvl: 1, skillLvl: 1, relics: [], audioEnabled: true, volume: 50
+    });
+
+    let saveData = loadSave();
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return defaultSave();
+        return { ...defaultSave(), ...JSON.parse(raw) };
+      } catch { return defaultSave(); }
+    }
+
+    function saveProgress() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch {}
+    }
+
+    let audioCtx = null, masterGain = null, bgmTimer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = (saveData.volume / 100) * 0.35;
+        masterGain.connect(audioCtx.destination);
+        startDarkAmbient();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      updateAudioGain();
+    }
+
+    function updateAudioGain() {
+      if (!masterGain || !audioCtx) return;
+      const target = saveData.audioEnabled ? (saveData.volume / 100) * 0.35 : 0;
+      masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.05);
+    }
+
+    function playTone(freq, duration, type = 'sawtooth', gainPeak = 0.22, slideTo = null) {
+      if (!saveData.audioEnabled || !audioCtx || !masterGain) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + duration);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + duration + 0.02);
+    }
+
+    function startDarkAmbient() {
+      if (bgmTimer) clearInterval(bgmTimer);
+      const notes = [55, 61.74, 65.41, 73.42, 61.74];
+      let step = 0;
+      bgmTimer = setInterval(() => {
+        if (!saveData.audioEnabled || !audioCtx || game.mode !== 'playing') return;
+        playTone(notes[step % notes.length], 1.35, 'triangle', 0.11);
+        step++;
+      }, 1450);
+    }
+
+    const game = {
+      mode: 'menu', hp: 120, energy: 100, vy: 0, onGround: true, facing: 0,
+      atkCd: 0, atkAnim: 0, dashCd: 0, dashTimer: 0, dashDir: { x: 0, z: -1 },
+      specCd: 0, isGuarding: false, invuln: 0, shake: 0, portalReady: false,
+      victoryShown: false, pendingNextFloor: 2
+    };
+
+    function getXpNeeded(lvl) { return Math.round(70 * Math.pow(1.28, lvl - 1)); }
+
+    function getTotalStats() {
+      const maxHp = 120 + (saveData.level - 1) * 20 + (saveData.armorLvl - 1) * 25;
+      const maxEnergy = 100 + (saveData.level - 1) * 6;
+      const atk = 26 + (saveData.level - 1) * 5 + (saveData.weaponLvl - 1) * 12;
+      const shieldReduction = Math.min(0.9, 0.65 + (saveData.armorLvl - 1) * 0.04);
+      const specDmg = Math.round(atk * (1.85 + (saveData.skillLvl - 1) * 0.35));
+      return { maxHp, maxEnergy, atk, shieldReduction, specDmg };
+    }
+
+    let scene, camera, renderer;
+    let hemiLight, keyLight, accentLight, shieldDome, slashWave, exitPortal;
+    let heroGroup, heroRig = {};
+    let enemies = [], projectiles = [], chests = [], particles = [];
+    let walkClock = 0;
+    const keys = {};
+    const joyVec = { x: 0, y: 0 };
+
+    function showToast(msg, color = 'text-purple-100') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full panel-dark font-bold text-sm pointer-events-none toast-pop ${color}`;
+      void el.offsetWidth;
+    }
+
+    function initThree() {
+      const wrap = document.getElementById('canvas-wrap');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0c0518);
+      scene.fog = new THREE.FogExp2(0x16092c, 0.02);
+
+      camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 160);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      wrap.appendChild(renderer.domElement);
+
+      hemiLight = new THREE.HemisphereLight(0xa855f7, 0x1b0724, 0.72);
+      scene.add(hemiLight);
+
+      keyLight = new THREE.DirectionalLight(0xf43f5e, 1.4);
+      keyLight.position.set(14, 24, 12);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      const b = 19;
+      keyLight.shadow.camera.left = -b; keyLight.shadow.camera.right = b;
+      keyLight.shadow.camera.top = b; keyLight.shadow.camera.bottom = -b;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      accentLight = new THREE.PointLight(0xa855f7, 2.8, 22);
+      accentLight.position.set(-8, 6, -8);
+      scene.add(accentLight);
+
+      const floorMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 1.2, 1.4, 48),
+        new THREE.MeshStandardMaterial({ color: 0x180b29, roughness: 0.78, metalness: 0.3 })
+      );
+      floorMesh.position.y = -0.7; floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      const outerRing = new THREE.Mesh(
+        new THREE.RingGeometry(ARENA_RADIUS - 0.65, ARENA_RADIUS - 0.15, 48),
+        new THREE.MeshBasicMaterial({ color: 0x9333ea, side: THREE.DoubleSide })
+      );
+      outerRing.rotation.x = -Math.PI / 2; outerRing.position.y = 0.02;
+      scene.add(outerRing);
+
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.2, 4.55, 36),
+        new THREE.MeshBasicMaterial({ color: 0xe11d48, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      innerRing.rotation.x = -Math.PI / 2; innerRing.position.y = 0.02;
+      scene.add(innerRing);
+
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1f0f36, roughness: 0.7, metalness: 0.35 });
+      const crystalMat = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.85, roughness: 0.25 });
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 1.3), pillarMat);
+        p.position.set(Math.cos(ang) * (ARENA_RADIUS + 0.3), 1.6, Math.sin(ang) * (ARENA_RADIUS + 0.3));
+        p.rotation.y = -ang; p.castShadow = true; p.receiveShadow = true;
+        scene.add(p);
+        if (i % 4 === 0) {
+          const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), crystalMat);
+          crys.position.set(Math.cos(ang) * (ARENA_RADIUS - 1.2), 1.4, Math.sin(ang) * (ARENA_RADIUS - 1.2));
+          scene.add(crys);
+        }
+      }
+
+      buildHero();
+
+      slashWave = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 2.8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      slashWave.rotation.x = -Math.PI / 2; slashWave.position.y = 0.18;
+      scene.add(slashWave);
+
+      exitPortal = new THREE.Group();
+      const pRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.6, 0.22, 14, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 1.2 })
+      );
+      const pCore = new THREE.Mesh(
+        new THREE.CircleGeometry(1.42, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      exitPortal.add(pRing, pCore);
+      exitPortal.position.set(0, 1.8, -11); exitPortal.visible = false;
+      scene.add(exitPortal);
+    }
+
+    function buildHero() {
+      heroGroup = new THREE.Group();
+      const blackArmor = new THREE.MeshStandardMaterial({ color: 0x120b1c, metalness: 0.72, roughness: 0.28 });
+      const violetTrim = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.45, metalness: 0.65, roughness: 0.25 });
+      const crimsonCape = new THREE.MeshStandardMaterial({ color: 0x881337, emissive: 0x4c0519, emissiveIntensity: 0.25, roughness: 0.8 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8a47f, roughness: 0.6 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.76, 0.44), blackArmor);
+      torso.position.y = 1.26; torso.castShadow = true; heroGroup.add(torso);
+
+      const chestCore = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.47), violetTrim);
+      chestCore.position.y = 1.32; heroGroup.add(chestCore);
+
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.05, 0.08), crimsonCape);
+      cape.position.set(0, 1.02, 0.26); cape.rotation.x = 0.2; cape.castShadow = true; heroGroup.add(cape);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.44), skinMat);
+      head.position.y = 1.9; head.castShadow = true; heroGroup.add(head);
+
+      const helm = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.52), blackArmor);
+      helm.position.set(0, 2.06, 0.02); helm.castShadow = true; heroGroup.add(helm);
+
+      const lLeg = new THREE.Group(); lLeg.position.set(-0.18, 0.82, 0);
+      const lLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.8, 0.25), blackArmor);
+      lLegMesh.position.y = -0.4; lLegMesh.castShadow = true; lLeg.add(lLegMesh); heroGroup.add(lLeg);
+
+      const rLeg = new THREE.Group(); rLeg.position.set(0.18, 0.82, 0);
+      const rLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.8, 0.25), blackArmor);
+      rLegMesh.position.y = -0.4; rLegMesh.castShadow = true; rLeg.add(rLegMesh); heroGroup.add(rLeg);
+
+      const lArm = new THREE.Group(); lArm.position.set(-0.48, 1.5, 0);
+      const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), blackArmor);
+      lArmMesh.position.y = -0.3; lArmMesh.castShadow = true; lArm.add(lArmMesh);
+
+      const buckler = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.44, 0.44, 0.08, 16),
+        new THREE.MeshStandardMaterial({ color: 0x3b0764, emissive: 0x9333ea, emissiveIntensity: 0.55, metalness: 0.7, roughness: 0.25 })
+      );
+      buckler.rotation.z = Math.PI / 2; buckler.position.set(-0.14, -0.34, -0.1);
+      lArm.add(buckler); heroGroup.add(lArm);
+
+      shieldDome = new THREE.Mesh(
+        new THREE.SphereGeometry(1.45, 24, 18),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.28, wireframe: true })
+      );
+      shieldDome.position.y = 1.15; shieldDome.visible = false; heroGroup.add(shieldDome);
+
+      const rArm = new THREE.Group(); rArm.position.set(0.48, 1.5, 0);
+      const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), blackArmor);
+      rArmMesh.position.y = -0.3; rArmMesh.castShadow = true; rArm.add(rArmMesh);
+
+      const swordGroup = new THREE.Group();
+      swordGroup.position.set(0, -0.58, -0.18); swordGroup.rotation.x = Math.PI / 2;
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.09), blackArmor);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.14), violetTrim);
+      guard.position.y = 0.14;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 1.42, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xf3e8ff, emissive: 0xa855f7, emissiveIntensity: 1.35, metalness: 0.8, roughness: 0.15 })
+      );
+      blade.position.y = 0.86;
+      swordGroup.add(hilt, guard, blade); rArm.add(swordGroup); heroGroup.add(rArm);
+
+      heroGroup.position.set(0, 0, 9);
+      scene.add(heroGroup);
+      heroRig = { lLeg, rLeg, lArm, rArm, cape };
+    }
+
+    function clearStageEntities() {
+      enemies.forEach(e => scene.remove(e.group)); enemies = [];
+      projectiles.forEach(p => scene.remove(p.mesh)); projectiles = [];
+      chests.forEach(c => scene.remove(c.group)); chests = [];
+    }
+
+    function createEnemyMesh(archetype, isBoss) {
+      const g = new THREE.Group();
+      const isGiant = archetype === 'giant' || isBoss;
+      const isFlyer = archetype === 'flyer';
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: isBoss ? 0x4c0519 : isGiant ? 0x7f1d1d : isFlyer ? 0x3b0764 : 0x1e1035,
+        emissive: isBoss ? 0xe11d48 : isGiant ? 0x991b1b : 0x6b21a8,
+        emissiveIntensity: isBoss ? 0.55 : 0.3, roughness: 0.45, metalness: 0.4
+      });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: isBoss || isGiant ? 0xfb7185 : 0xe879f9 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.48), bodyMat);
+      torso.position.y = isFlyer ? 1.55 : 1.15; torso.castShadow = true; g.add(torso);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.48, 0.5), bodyMat);
+      head.position.y = isFlyer ? 2.15 : 1.8; head.castShadow = true; g.add(head);
+
+      const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.08), eyeMat);
+      eyes.position.set(0, head.position.y + 0.02, 0.26); g.add(eyes);
+
+      if (isGiant) {
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, emissiveIntensity: 0.4 });
+        const hL = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.65, 6), hornMat);
+        hL.position.set(-0.26, head.position.y + 0.42, 0); hL.rotation.z = 0.38;
+        const hR = hL.clone(); hR.position.x = 0.26; hR.rotation.z = -0.38;
+        g.add(hL, hR);
+      }
+
+      let wingL = null, wingR = null;
+      if (isFlyer || isBoss) {
+        const wingMat = new THREE.MeshStandardMaterial({
+          color: isBoss ? 0x9f1239 : 0x581c87, emissive: isBoss ? 0xe11d48 : 0x7e22ce,
+          emissiveIntensity: 0.35, side: THREE.DoubleSide
+        });
+        wingL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.52, 0.06), wingMat);
+        wingL.position.set(-0.85, torso.position.y + 0.15, -0.15);
+        wingR = wingL.clone(); wingR.position.x = 0.85;
+        g.add(wingL, wingR);
+      }
+
+      const lLeg = new THREE.Group(); lLeg.position.set(-0.2, 0.72, 0);
+      const lLegM = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.24), bodyMat); lLegM.position.y = -0.36; lLeg.add(lLegM); g.add(lLeg);
+
+      const rLeg = new THREE.Group(); rLeg.position.set(0.2, 0.72, 0);
+      const rLegM = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.24), bodyMat); rLegM.position.y = -0.36; rLeg.add(rLegM); g.add(rLeg);
+
+      g.scale.setScalar(isBoss ? 2.15 : isGiant ? 1.45 : isFlyer ? 0.95 : 1.05);
+      return { group: g, bodyMat, rig: { lLeg, rLeg, wingL, wingR }, baseY: isFlyer ? 0.65 : 0 };
+    }
+
+    function spawnChests(count) {
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b0764, metalness: 0.6, roughness: 0.35 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.25 });
+      for (let i = 0; i < count; i++) {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.65), boxMat); base.position.y = 0.28; base.castShadow = true;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.7), goldMat); trim.position.y = 0.56;
+        g.add(base, trim);
+        const ang = (i / count) * Math.PI * 1.4 + 0.4;
+        const dist = 6.5 + (i % 2) * 4;
+        g.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+        scene.add(g);
+        chests.push({ group: g, opened: false, trim });
+      }
+    }
+
+    function loadFloor(targetFloor) {
+      saveData.floor = Math.max(1, Math.min(100, targetFloor));
+      if (saveData.floor > saveData.maxFloor) saveData.maxFloor = saveData.floor;
+      saveProgress();
+
+      const zone = getZoneForFloor(saveData.floor);
+      const mult = getZoneMultiplier(saveData.floor);
+      const isBossFloor = saveData.floor % 10 === 0;
+
+      scene.background = new THREE.Color(zone.bg);
+      scene.fog.color.setHex(zone.fog);
+      hemiLight.color.setHex(zone.sky);
+      hemiLight.groundColor.setHex(zone.ground);
+      accentLight.color.setHex(zone.accent);
+
+      heroGroup.position.set(0, 0, 9);
+      game.vy = 0; game.onGround = true; game.portalReady = false; exitPortal.visible = false;
+
+      clearStageEntities();
+      spawnChests(isBossFloor ? 1 : 2);
+
+      const count = isBossFloor ? 3 : Math.min(7, 3 + (saveData.floor % 10));
+      for (let i = 0; i < count; i++) {
+        const isBoss = isBossFloor && i === 0;
+        const archetype = isBoss ? 'boss' : i % 3 === 2 ? 'giant' : i % 3 === 1 ? 'flyer' : 'shadow';
+        const built = createEnemyMesh(archetype, isBoss);
+        const ang = (i / count) * Math.PI * 2;
+        const rad = isBoss ? 0 : 7.5 + (i % 2) * 3.5;
+        built.group.position.set(Math.cos(ang) * rad, built.baseY, Math.sin(ang) * rad);
+        scene.add(built.group);
+
+        const baseHp = isBoss ? 260 : archetype === 'giant' ? 95 : 48;
+        const baseDmg = isBoss ? 24 : archetype === 'giant' ? 16 : 10;
+        const scaledHp = Math.round(baseHp * mult * (1 + ((saveData.floor - 1) % 10) * 0.08));
+        const scaledDmg = Math.round(baseDmg * mult * (1 + ((saveData.floor - 1) % 10) * 0.06));
+
+        enemies.push({
+          ...built, archetype, isBoss, bossPhase: 1, hp: scaledHp, maxHp: scaledHp, dmg: scaledDmg,
+          speed: isBoss ? 2.7 : archetype === 'flyer' ? 3.5 : archetype === 'giant' ? 2.3 : 3.2,
+          atkCd: 0.7 + i * 0.25, windup: 0, flash: 0, phaseSeed: i * 1.35
+        });
+      }
+
+      updateHUD();
+      showToast(`${zone.name} — Étage ${saveData.floor}/100`, 'text-fuchsia-300');
+    }
+
+    function spawnBurst(pos, hex, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), new THREE.MeshBasicMaterial({ color: hex }));
+        m.position.copy(pos); m.position.y += 0.7; scene.add(m);
+        particles.push({ mesh: m, vx: (Math.random() - 0.5) * 7.5, vy: Math.random() * 5.5 + 2, vz: (Math.random() - 0.5) * 7.5, life: 0.45 + Math.random() * 0.2 });
+      }
+    }
+
+    function gainXP(amount) {
+      saveData.xp += amount;
+      let needed = getXpNeeded(saveData.level);
+      while (saveData.xp >= needed) {
+        saveData.xp -= needed; saveData.level += 1; needed = getXpNeeded(saveData.level);
+        const st = getTotalStats(); game.hp = st.maxHp; game.energy = st.maxEnergy;
+        playTone(440, 0.35, 'triangle', 0.25, 880);
+        showToast(`⬆️ Niveau ${saveData.level} atteint !`, 'text-amber-300');
+        spawnBurst(heroGroup.position, 0xfbbf24, 16);
+      }
+      saveProgress();
+    }
+
+    function checkStageCleared() {
+      if (enemies.length === 0 && !game.portalReady) {
+        game.portalReady = true; exitPortal.visible = true;
+        playTone(523.25, 0.4, 'sine', 0.22, 783.99);
+        showToast('✨ Portail ouvert au nord ! Avance dedans.', 'text-fuchsia-300');
+      }
+    }
+
+    function damageEnemy(index, amount, knockDist = 1.1) {
+      const e = enemies[index];
+      if (!e) return;
+      e.hp -= amount; e.flash = 0.14;
+      e.bodyMat.emissive.setHex(0xffffff); e.bodyMat.emissiveIntensity = 1.3;
+
+      const push = e.group.position.clone().sub(heroGroup.position); push.y = 0;
+      if (push.lengthSq() > 0.001 && !e.isBoss) { push.normalize().multiplyScalar(knockDist); e.group.position.add(push); }
+
+      if (e.isBoss) {
+        const ratio = e.hp / e.maxHp;
+        const nextPhase = ratio <= 0.3 ? 3 : ratio <= 0.65 ? 2 : 1;
+        if (nextPhase > e.bossPhase) {
+          e.bossPhase = nextPhase; e.speed *= 1.22; game.shake = 0.35;
+          spawnBurst(e.group.position, 0xf43f5e, 18);
+          showToast(`👑 Seigneur — Phase ${e.bossPhase} !`, 'text-rose-400');
+        }
+      }
+
+      spawnBurst(e.group.position, 0xc084fc, 6);
+
+      if (e.hp <= 0) {
+        const coinReward = (e.isBoss ? 75 : e.archetype === 'giant' ? 24 : 14) * Math.max(1, Math.floor((saveData.floor - 1) / 10) + 1);
+        const xpReward = e.isBoss ? 120 : e.archetype === 'giant' ? 42 : 26;
+        const wasBoss = e.isBoss;
+        saveData.coins += coinReward;
+        spawnBurst(e.group.position, e.isBoss ? 0xf43f5e : 0xa855f7, 16);
+        scene.remove(e.group); enemies.splice(index, 1);
+        gainXP(xpReward); saveProgress();
+
+        if (wasBoss && enemies.length === 0) {
+          const bonusCoins = 120 * Math.max(1, Math.floor(saveData.floor / 10));
+          const bonusXp = 180;
+          saveData.coins += bonusCoins; saveData.potions += 1;
+          gainXP(bonusXp); saveProgress();
+          game.pendingNextFloor = Math.min(100, saveData.floor + 1);
+          game.mode = 'paused';
+          document.getElementById('clear-coins').textContent = `+${coinReward + bonusCoins}`;
+          document.getElementById('clear-xp').textContent = `+${xpReward + bonusXp}`;
+          document.getElementById('clear-potions').textContent = '+1';
+          document.getElementById('screen-stage-clear').classList.remove('hidden');
+        }
+      }
+    }
+
+    function triggerAttack() {
+      ensureAudio();
+      if (game.mode !== 'playing' || game.atkCd > 0 || game.energy < 12) return;
+      game.energy -= 12; game.atkCd = 0.34; game.atkAnim = 0.2;
+      playTone(320, 0.14, 'sawtooth', 0.18, 120);
+
+      slashWave.material.color.setHex(0xc084fc);
+      slashWave.position.set(heroGroup.position.x, 0.18, heroGroup.position.z);
+      slashWave.scale.set(0.7, 0.7, 1); slashWave.material.opacity = 0.85;
+
+      const st = getTotalStats();
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].group.position.distanceTo(heroGroup.position) < 3.4) damageEnemy(i, st.atk, 1.15);
+      }
+
+      for (const c of chests) {
+        if (!c.opened && c.group.position.distanceTo(heroGroup.position) < 2.5) {
+          c.opened = true; c.trim.material.emissive.setHex(0x22c55e);
+          const goldFound = 25 * getZoneMultiplier(saveData.floor);
+          saveData.coins += goldFound;
+          if (Math.random() < 0.5) saveData.potions += 1;
+          const relicName = `Relique d'Étage ${saveData.floor}`;
+          if (!saveData.relics.includes(relicName)) saveData.relics.push(relicName);
+          saveProgress();
+          playTone(587.33, 0.25, 'triangle', 0.2, 880);
+          spawnBurst(c.group.position, 0xfbbf24, 12);
+          showToast(`🎁 Coffre ouvert : +${goldFound} 🪙 !`, 'text-amber-300');
+        }
+      }
+
+      checkStageCleared(); updateHUD();
+    }
+
+    function triggerSpecial() {
+      ensureAudio();
+      if (game.mode !== 'playing' || game.specCd > 0 || game.energy < 28) return;
+      game.energy -= 28; game.specCd = 4.5; game.atkAnim = 0.26; game.shake = 0.26;
+      playTone(190, 0.35, 'sawtooth', 0.26, 65);
+
+      slashWave.material.color.setHex(0xe879f9);
+      slashWave.position.set(heroGroup.position.x, 0.18, heroGroup.position.z);
+      slashWave.scale.set(1.3, 1.3, 1); slashWave.material.opacity = 0.92;
+      spawnBurst(heroGroup.position, 0xa855f7, 16);
+
+      const st = getTotalStats();
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].group.position.distanceTo(heroGroup.position) < 5.0) damageEnemy(i, st.specDmg, 2.0);
+      }
+
+      checkStageCleared(); updateHUD();
+    }
+
+    function triggerDash() {
+      ensureAudio();
+      if (game.mode !== 'playing' || game.dashCd > 0 || game.energy < 20) return;
+      game.energy -= 20; game.dashCd = 1.4; game.dashTimer = 0.18;
+      game.invuln = Math.max(game.invuln, 0.36);
+      playTone(260, 0.15, 'sine', 0.18, 480);
+
+      let dx = joyVec.x, dz = joyVec.y;
+      if (keys['KeyW'] || keys['KeyZ'] || keys['ArrowUp']) dz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) dz += 1;
+      if (keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft']) dx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+      const len = Math.hypot(dx, dz);
+      game.dashDir = len > 0.05 ? { x: dx / len, z: dz / len } : { x: -Math.sin(game.facing), z: -Math.cos(game.facing) };
+      spawnBurst(heroGroup.position, 0xc084fc, 8);
+    }
+
+    function triggerJump() {
+      ensureAudio();
+      if (game.mode !== 'playing' || !game.onGround || game.energy < 10) return;
+      game.energy -= 10; game.vy = 10.6; game.onGround = false;
+      playTone(210, 0.14, 'sine', 0.15, 360);
+    }
+
+    function usePotion() {
+      ensureAudio();
+      const st = getTotalStats();
+      if (saveData.potions <= 0 || game.hp >= st.maxHp) return showToast('Aucune potion ou vie déjà pleine', 'text-purple-200');
+      saveData.potions -= 1; game.hp = Math.min(st.maxHp, game.hp + 60);
+      saveProgress(); playTone(440, 0.25, 'sine', 0.2, 660);
+      spawnBurst(heroGroup.position, 0xf43f5e, 10);
+      showToast('🧪 +60 PV restaurés !', 'text-rose-300');
+      updateHUD();
+    }
+
+    function hurtHero(rawDmg) {
+      if (game.invuln > 0 || game.mode !== 'playing') return;
+      const st = getTotalStats();
+      const finalDmg = game.isGuarding ? Math.max(1, Math.round(rawDmg * (1 - st.shieldReduction))) : rawDmg;
+      game.hp -= finalDmg; game.invuln = 0.52; game.shake = game.isGuarding ? 0.12 : 0.28;
+      playTone(game.isGuarding ? 520 : 120, 0.18, game.isGuarding ? 'triangle' : 'sawtooth', 0.24, 55);
+      spawnBurst(heroGroup.position, game.isGuarding ? 0xc084fc : 0xe11d48, 9);
+      updateHUD();
+      if (game.hp <= 0) setMode('gameover');
+    }
+
+    const screens = {
+      menu: document.getElementById('screen-menu'), shop: document.getElementById('screen-shop'),
+      inv: document.getElementById('screen-inv'), settings: document.getElementById('screen-settings'),
+      pause: document.getElementById('screen-pause'), victory: document.getElementById('screen-victory'),
+      gameover: document.getElementById('screen-gameover')
+    };
+
+    function setMode(mode) {
+      game.mode = mode;
+      if (mode !== 'playing') game.isGuarding = false;
+      Object.keys(screens).forEach(k => screens[k].classList.toggle('hidden', k !== mode));
+      const showHud = mode === 'playing' || mode === 'paused' || mode === 'shop' || mode === 'inv' || mode === 'settings';
+      document.getElementById('hud').classList.toggle('hidden', !showHud);
+      document.getElementById('touch-ui').classList.toggle('hidden', mode !== 'playing');
+      document.getElementById('desktop-help').classList.toggle('hidden', mode !== 'playing');
+      if (mode === 'menu') refreshMenu();
+      if (mode === 'shop') refreshShop();
+      if (mode === 'inv') refreshInv();
+      if (mode === 'settings') refreshSettings();
+      if (mode === 'gameover') document.getElementById('go-floor').textContent = saveData.floor;
+    }
+
+    function refreshMenu() {
+      document.getElementById('menu-max-floor').textContent = saveData.maxFloor;
+      document.getElementById('menu-save-floor').textContent = saveData.floor;
+      const sel = document.getElementById('select-start-floor');
+      sel.innerHTML = '';
+      for (let f = 1; f <= saveData.maxFloor; f++) {
+        const opt = document.createElement('option');
+        opt.value = f;
+        opt.textContent = `Étage ${f} — ${getZoneForFloor(f).name}${f % 10 === 0 ? ' (BOSS)' : ''}`;
+        if (f === saveData.floor) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function refreshShop() {
+      document.getElementById('shop-coins').textContent = saveData.coins;
+      document.getElementById('shop-wpn-lvl').textContent = saveData.weaponLvl;
+      document.getElementById('shop-arm-lvl').textContent = saveData.armorLvl;
+      document.getElementById('shop-skl-lvl').textContent = saveData.skillLvl;
+      document.getElementById('shop-pot-count').textContent = saveData.potions;
+      document.getElementById('cost-wpn').textContent = 60 * saveData.weaponLvl;
+      document.getElementById('cost-arm').textContent = 60 * saveData.armorLvl;
+      document.getElementById('cost-skl').textContent = 80 * saveData.skillLvl;
+    }
+
+    function refreshInv() {
+      const st = getTotalStats();
+      document.getElementById('inv-atk').textContent = st.atk;
+      document.getElementById('inv-hp').textContent = st.maxHp;
+      document.getElementById('inv-wpn').textContent = `Épée Violette Niv. ${saveData.weaponLvl}`;
+      document.getElementById('inv-arm').textContent = `Armure Noire Niv. ${saveData.armorLvl}`;
+      const list = document.getElementById('inv-relics');
+      list.innerHTML = saveData.relics.length === 0
+        ? 'Aucune relique ramassée pour l’instant. Ouvre les coffres dans la tour !'
+        : saveData.relics.map(r => `<div>✦ ${r}</div>`).join('');
+    }
+
+    function refreshSettings() {
+      document.getElementById('toggle-audio').textContent = saveData.audioEnabled ? 'Activé' : 'Désactivé';
+      document.getElementById('vol-slider').value = saveData.volume;
+      document.getElementById('vol-label').textContent = `${saveData.volume}%`;
+    }
+
+    function updateHUD() {
+      const st = getTotalStats();
+      const zone = getZoneForFloor(saveData.floor);
+      document.getElementById('hud-floor').textContent = saveData.floor;
+      document.getElementById('hud-floor-top').textContent = saveData.floor;
+      document.getElementById('hud-lvl').textContent = saveData.level;
+      document.getElementById('hud-coins').textContent = saveData.coins;
+      document.getElementById('hud-zone').textContent = zone.name;
+
+      const boss = enemies.find(en => en.isBoss);
+      const bossWrap = document.getElementById('boss-hud-wrap');
+      if (boss) {
+        bossWrap.classList.remove('hidden');
+        document.getElementById('boss-name-txt').textContent = `👑 Seigneur — ${zone.name.replace(/^\d+\.\s*/, '')} (Phase ${boss.bossPhase})`;
+        document.getElementById('boss-hp-txt').textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+        document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else {
+        bossWrap.classList.add('hidden');
+      }
+
+      document.getElementById('hud-hp-txt').textContent = `${Math.max(0, Math.ceil(game.hp))} / ${st.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (game.hp / st.maxHp) * 100)}%`;
+      document.getElementById('hud-en-txt').textContent = `${Math.max(0, Math.floor(game.energy))} / ${st.maxEnergy}`;
+      document.getElementById('hud-en-bar').style.width = `${Math.max(0, (game.energy / st.maxEnergy) * 100)}%`;
+
+      const needed = getXpNeeded(saveData.level);
+      document.getElementById('hud-xp-txt').textContent = `${saveData.xp} / ${needed}`;
+      document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (saveData.xp / needed) * 100)}%`;
+
+      document.getElementById('hud-potions').textContent = saveData.potions;
+      document.getElementById('hud-mult').textContent = `Puissance Zone x${getZoneMultiplier(saveData.floor)}`;
+      document.getElementById('hud-obj').textContent = game.portalReady
+        ? 'Entrez dans le portail !'
+        : saveData.floor % 10 === 0
+        ? 'Vaincre le Boss de Zone !'
+        : `Ennemis restants : ${enemies.length}`;
+    }
+
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      ensureAudio(); saveData = defaultSave(); saveProgress();
+      const st = getTotalStats(); game.hp = st.maxHp; game.energy = st.maxEnergy; game.victoryShown = false;
+      loadFloor(1); setMode('playing');
+    });
+
+    document.getElementById('btn-continue').addEventListener('click', () => {
+      ensureAudio();
+      const chosenFloor = parseInt(document.getElementById('select-start-floor').value, 10) || saveData.floor;
+      const st = getTotalStats(); game.hp = st.maxHp; game.energy = st.maxEnergy;
+      loadFloor(chosenFloor); setMode('playing');
+    });
+
+    document.getElementById('btn-menu-shop').addEventListener('click', () => { ensureAudio(); setMode('shop'); });
+    document.getElementById('btn-menu-inv').addEventListener('click', () => { ensureAudio(); setMode('inv'); });
+    document.getElementById('btn-menu-settings').addEventListener('click', () => { ensureAudio(); setMode('settings'); });
+    document.getElementById('btn-shop').addEventListener('click', () => { if (game.mode === 'playing') setMode('shop'); });
+    document.getElementById('btn-inv').addEventListener('click', () => { if (game.mode === 'playing') setMode('inv'); });
+    document.getElementById('btn-pause').addEventListener('click', () => { if (game.mode === 'playing') setMode('pause'); });
+    document.getElementById('btn-potion').addEventListener('click', usePotion);
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const wasPlayingHudVisible = !document.getElementById('hud').classList.contains('hidden');
+        setMode(saveData.floor === 1 && game.hp === getTotalStats().maxHp && saveData.xp === 0 && !wasPlayingHudVisible ? 'menu' : 'playing');
+      });
+    });
+
+    document.getElementById('btn-resume').addEventListener('click', () => setMode('playing'));
+    document.getElementById('btn-pause-menu').addEventListener('click', () => setMode('menu'));
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      const st = getTotalStats(); game.hp = st.maxHp; game.energy = st.maxEnergy;
+      loadFloor(saveData.floor); setMode('playing');
+    });
+
+    document.getElementById('btn-stage-continue').addEventListener('click', () => {
+      document.getElementById('screen-stage-clear').classList.add('hidden');
+      game.mode = 'playing';
+      if (saveData.floor >= 100 && !game.victoryShown) {
+        game.victoryShown = true; game.mode = 'victory';
+        document.getElementById('screen-victory').classList.remove('hidden');
+      } else {
+        loadFloor(game.pendingNextFloor);
+      }
+    });
+
+    document.getElementById('btn-victory-continue').addEventListener('click', () => { loadFloor(1); setMode('playing'); });
+
+    document.getElementById('buy-wpn').addEventListener('click', () => {
+      const cost = 60 * saveData.weaponLvl;
+      if (saveData.coins < cost) return showToast('Pas assez de pièces 🪙', 'text-rose-300');
+      saveData.coins -= cost; saveData.weaponLvl += 1; saveProgress(); refreshShop(); updateHUD();
+      showToast('⚔️ Épée violette améliorée !', 'text-fuchsia-300');
+    });
+
+    document.getElementById('buy-arm').addEventListener('click', () => {
+      const cost = 60 * saveData.armorLvl;
+      if (saveData.coins < cost) return showToast('Pas assez de pièces 🪙', 'text-rose-300');
+      saveData.coins -= cost; saveData.armorLvl += 1; game.hp += 25; saveProgress(); refreshShop(); updateHUD();
+      showToast('🛡️ Armure noire renforcée !', 'text-purple-200');
+    });
+
+    document.getElementById('buy-skl').addEventListener('click', () => {
+      const cost = 80 * saveData.skillLvl;
+      if (saveData.coins < cost) return showToast('Pas assez de pièces 🪙', 'text-rose-300');
+      saveData.coins -= cost; saveData.skillLvl += 1; saveProgress(); refreshShop();
+      showToast("🔮 Vague d'Éclipse améliorée !", 'text-amber-300');
+    });
+
+    document.getElementById('buy-pot').addEventListener('click', () => {
+      if (saveData.coins < 35) return showToast('Pas assez de pièces 🪙', 'text-rose-300');
+      saveData.coins -= 35; saveData.potions += 1; saveProgress(); refreshShop(); updateHUD();
+      showToast('🧪 +1 Potion de Sang', 'text-rose-300');
+    });
+
+    document.getElementById('toggle-audio').addEventListener('click', () => {
+      ensureAudio(); saveData.audioEnabled = !saveData.audioEnabled; saveProgress(); updateAudioGain(); refreshSettings();
+    });
+
+    document.getElementById('vol-slider').addEventListener('input', (e) => {
+      ensureAudio(); saveData.volume = parseInt(e.target.value, 10); saveProgress(); updateAudioGain();
+      document.getElementById('vol-label').textContent = `${saveData.volume}%`;
+    });
+
+    document.getElementById('btn-reset-save').addEventListener('click', () => {
+      localStorage.removeItem(SAVE_KEY); saveData = defaultSave(); saveProgress();
+      refreshMenu(); refreshShop(); refreshInv(); refreshSettings();
+      showToast('Sauvegarde réinitialisée', 'text-amber-300');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
+      if (e.code === 'KeyF') triggerAttack();
+      if (e.code === 'KeyE') triggerSpecial();
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
+      if (e.code === 'KeyC') game.isGuarding = true;
+      if (e.code === 'KeyH') usePotion();
+      if (e.code === 'Escape') {
+        if (game.mode === 'playing') setMode('pause');
+        else if (game.mode === 'pause') setMode('playing');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyC') game.isGuarding = false; });
+    window.addEventListener('mousedown', (e) => {
+      if (game.mode !== 'playing' || e.target.closest('button')) return;
+      if (e.button === 0) triggerAttack();
+      if (e.button === 2) game.isGuarding = true;
+    });
+    window.addEventListener('mouseup', (e) => { if (e.button === 2) game.isGuarding = false; });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    const joyBase = document.getElementById('joy-base');
+    const joyThumb = document.getElementById('joy-thumb');
+    let joyDragging = false;
+
+    function updateJoy(cx, cy) {
+      const r = joyBase.getBoundingClientRect();
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2, maxR = r.width / 2 - 12;
+      let dx = cx - ox, dy = cy - oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyThumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec.x = dx / maxR; joyVec.y = dy / maxR;
+    }
+
+    joyBase.addEventListener('touchstart', (e) => { e.preventDefault(); joyDragging = true; updateJoy(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+    joyBase.addEventListener('touchmove', (e) => { if (!joyDragging) return; e.preventDefault(); updateJoy(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+    joyBase.addEventListener('touchend', () => { joyDragging = false; joyVec.x = 0; joyVec.y = 0; joyThumb.style.transform = 'translate(-50%, -50%)'; });
+
+    const bindTap = (id, fn) => {
+      const b = document.getElementById(id);
+      b.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+      b.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });
+    };
+    bindTap('t-atk', triggerAttack); bindTap('t-spec', triggerSpecial); bindTap('t-dash', triggerDash); bindTap('t-jump', triggerJump);
+
+    const tShield = document.getElementById('t-shield');
+    tShield.addEventListener('touchstart', (e) => { e.preventDefault(); game.isGuarding = true; }, { passive: false });
+    tShield.addEventListener('touchend', () => { game.isGuarding = false; });
+    tShield.addEventListener('mousedown', (e) => { e.stopPropagation(); game.isGuarding = true; });
+    tShield.addEventListener('mouseup', () => { game.isGuarding = false; });
+
+    let prevTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
+
+      if (game.mode === 'playing') {
+        const st = getTotalStats();
+        game.atkCd = Math.max(0, game.atkCd - dt);
+        game.dashCd = Math.max(0, game.dashCd - dt);
+        game.specCd = Math.max(0, game.specCd - dt);
+        game.invuln = Math.max(0, game.invuln - dt);
+        game.shake = Math.max(0, game.shake - dt);
+
+        game.energy = Math.min(st.maxEnergy, game.energy + (game.isGuarding ? 8 : 22) * dt);
+        shieldDome.visible = game.isGuarding && game.energy > 5;
+
+        if (game.atkAnim > 0) {
+          game.atkAnim -= dt; slashWave.scale.addScalar(dt * 5);
+          slashWave.material.opacity = Math.max(0, game.atkAnim * 4);
+        } else {
+          slashWave.material.opacity = 0;
+        }
+
+        let moving = false;
+        const speed = 7.6 + (saveData.level - 1) * 0.12;
+        if (game.dashTimer > 0) {
+          game.dashTimer -= dt; moving = true;
+          heroGroup.position.x += game.dashDir.x * speed * 2.8 * dt;
+          heroGroup.position.z += game.dashDir.z * speed * 2.8 * dt;
+        } else {
+          let mx = joyVec.x, mz = joyVec.y;
+          if (keys['KeyW'] || keys['KeyZ'] || keys['ArrowUp']) mz -= 1;
+          if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+          if (keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft']) mx -= 1;
+          if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+          const len = Math.hypot(mx, mz);
+          if (len > 0.05) {
+            moving = true;
+            const nx = mx / Math.max(1, len), nz = mz / Math.max(1, len);
+            const mult = game.isGuarding ? 0.55 : 1;
+            heroGroup.position.x += nx * speed * mult * dt;
+            heroGroup.position.z += nz * speed * mult * dt;
+            game.facing = Math.atan2(nx, nz);
+            heroGroup.rotation.y = game.facing + Math.PI;
+          }
+        }
+
+        if (moving) {
+          walkClock += dt * 11.5;
+          const sw = Math.sin(walkClock) * 0.55;
+          heroRig.lLeg.rotation.x = sw; heroRig.rLeg.rotation.x = -sw;
+          heroRig.cape.rotation.x = 0.42 + Math.abs(sw) * 0.15;
+        } else {
+          heroRig.lLeg.rotation.x *= 0.84; heroRig.rLeg.rotation.x *= 0.84; heroRig.cape.rotation.x = 0.2;
+        }
+        heroRig.rArm.rotation.x = game.atkAnim > 0 ? -1.65 + (0.2 - game.atkAnim) * 7 : (moving ? Math.sin(walkClock) * 0.32 : 0);
+        heroRig.lArm.rotation.x = game.isGuarding ? -1.05 : (moving ? -Math.sin(walkClock) * 0.32 : 0);
+
+        game.vy -= 27 * dt; heroGroup.position.y += game.vy * dt;
+        if (heroGroup.position.y <= 0) { heroGroup.position.y = 0; game.vy = 0; game.onGround = true; }
+
+        const distCenter = Math.hypot(heroGroup.position.x, heroGroup.position.z);
+        const maxR = ARENA_RADIUS - 1.1;
+        if (distCenter > maxR) {
+          heroGroup.position.x = (heroGroup.position.x / distCenter) * maxR;
+          heroGroup.position.z = (heroGroup.position.z / distCenter) * maxR;
+        }
+
+        for (const e of enemies) {
+          if (e.flash > 0) {
+            e.flash -= dt;
+            if (e.flash <= 0) {
+              e.bodyMat.emissive.setHex(e.isBoss ? 0xe11d48 : e.archetype === 'giant' ? 0x991b1b : 0x6b21a8);
+              e.bodyMat.emissiveIntensity = e.isBoss ? 0.55 : 0.3;
+            }
+          }
+          e.atkCd = Math.max(0, e.atkCd - dt);
+          const toHero = heroGroup.position.clone().sub(e.group.position); toHero.y = 0;
+          const d = toHero.length();
+
+          if ((e.archetype === 'flyer' || (e.isBoss && e.bossPhase >= 2)) && d > 4.5 && e.atkCd <= 0) {
+            e.atkCd = e.isBoss ? 1.85 : 2.3;
+            if (d > 0.1) {
+              const dir = toHero.clone().normalize();
+              const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), new THREE.MeshBasicMaterial({ color: e.isBoss ? 0xf43f5e : 0xc084fc }));
+              orb.position.set(e.group.position.x, 1.4, e.group.position.z); scene.add(orb);
+              projectiles.push({ mesh: orb, vx: dir.x * 7.5, vz: dir.z * 7.5, dmg: Math.round(e.dmg * 0.8), life: 2.6 });
+            }
+          }
+
+          const reach = e.isBoss ? 3.8 : 2.35;
+          if (d <= reach && e.atkCd <= 0) {
+            e.atkCd = e.isBoss ? 1.15 : 1.05; hurtHero(e.dmg);
+          } else if (d > 0.3) {
+            toHero.normalize();
+            e.group.position.addScaledVector(toHero, e.speed * dt);
+            e.group.rotation.y = Math.atan2(toHero.x, toHero.z);
+            const legSw = Math.sin(now * 0.011 + e.phaseSeed) * 0.45;
+            e.rig.lLeg.rotation.x = legSw; e.rig.rLeg.rotation.x = -legSw;
+          }
+
+          if (e.archetype === 'flyer') e.group.position.y = e.baseY + Math.sin(now * 0.005 + e.phaseSeed) * 0.25;
+          if (e.rig.wingL && e.rig.wingR) {
+            const flap = Math.sin(now * 0.016 + e.phaseSeed) * 0.55;
+            e.rig.wingL.rotation.z = flap; e.rig.wingR.rotation.z = -flap;
+          }
+        }
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i]; p.life -= dt;
+          p.mesh.position.x += p.vx * dt; p.mesh.position.z += p.vz * dt;
+          if (p.mesh.position.distanceTo(heroGroup.position) < 1.35) {
+            hurtHero(p.dmg); scene.remove(p.mesh); projectiles.splice(i, 1); continue;
+          }
+          if (p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); }
+        }
+
+        if (game.portalReady) {
+          exitPortal.rotation.z += 2.2 * dt;
+          if (heroGroup.position.distanceTo(exitPortal.position) < 2.2) {
+            if (saveData.floor >= 100 && !game.victoryShown) {
+              game.victoryShown = true; setMode('victory');
+            } else {
+              const st = getTotalStats(); game.hp = Math.min(st.maxHp, game.hp + 20);
+              loadFloor(saveData.floor + 1);
+            }
+          }
+        }
+
+        updateHUD();
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i]; pt.life -= dt; pt.vy -= 17 * dt;
+        pt.mesh.position.x += pt.vx * dt; pt.mesh.position.y += pt.vy * dt; pt.mesh.position.z += pt.vz * dt;
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 2));
+        if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
+      }
+
+      if (camera && heroGroup) {
+        const sx = game.shake > 0 ? (Math.random() - 0.5) * 0.45 : 0;
+        const sy = game.shake > 0 ? (Math.random() - 0.5) * 0.45 : 0;
+        camera.position.lerp(new THREE.Vector3(heroGroup.position.x + sx, heroGroup.position.y + 11.2 + sy, heroGroup.position.z + 13.5), 0.1);
+        camera.lookAt(heroGroup.position.x, heroGroup.position.y + 1.0, heroGroup.position.z);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      initThree(); refreshMenu(); setMode('menu'); loop(performance.now());
+    };
+  </script>
+</body>
+</html>
